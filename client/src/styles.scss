@@ -1,0 +1,128 @@
+// Global styles. Bootstrap's CSS is loaded first via angular.json; these follow the mock design.
+
+body {
+  margin: 0;
+  background: #f8f9fa;
+  color: #212529;
+}
+
+.lbl {
+  font: 700 10px/1.2 var(--bs-body-font-family);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6c757d;
+}
+
+.note {
+  font: 11px/1.35 var(--bs-body-font-family);
+  color: #6c757d;
+}
+
+.chip {
+  border: 1px solid #6c757d;
+  color: #6c757d;
+  border-radius: 0.25rem;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #fff;
+
+  &.on {
+    background: #6c757d;
+    color: #fff;
+  }
+}
+
+.panel {
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+  box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+  overflow: hidden;
+  background: #fff;
+  min-width: 0;
+
+  > .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: #f8f9fa;
+    border-bottom: 1px solid #dee2e6;
+    font-weight: 600;
+    font-size: 13px;
+
+    .sub {
+      font-weight: 400;
+      font-size: 11px;
+      color: #6c757d;
+    }
+  }
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+
+  th {
+    font: 600 11px var(--bs-body-font-family);
+    color: #495057;
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 2px solid #dee2e6;
+    background: #f8f9fa;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 4px 8px;
+    border-bottom: 1px solid #dee2e6;
+    white-space: nowrap;
+  }
+
+  /* Alternating row shading. Team header rows in the projection table keep their own background. */
+  tbody tr:nth-child(even) > td {
+    background-color: #f1f3f5;
+  }
+
+  .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Editable value, as in the mock: a bordered chip that turns into an input. */
+input.ed {
+  border: 1px solid #ced4da;
+  border-radius: 0.25rem;
+  padding: 1px 4px;
+  background: #fff;
+  color: #212529;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  width: 4.2em;
+  text-align: right;
+
+  &.changed {
+    border-color: #0d6efd;
+    background: #e7f1ff;
+  }
+
+  &:focus {
+    outline: 2px solid rgba(13, 110, 253, 0.35);
+    outline-offset: 0;
+  }
+
+  &::-webkit-outer-spin-button,
+  &::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  -moz-appearance: textfield;
+}
+
+/* Angular strips whitespace between elements; keep labels apart. */
+b + .note {
+  margin-left: 4px;
+}

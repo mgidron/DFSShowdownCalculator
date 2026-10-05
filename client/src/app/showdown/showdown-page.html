@@ -1,0 +1,63 @@
+<div class="shell" data-screen-label="Projections">
+  <header class="top">
+    <div class="title">
+      <span class="name">Showdown Calculator</span>
+      @if (store.bundle(); as b) {
+        <span class="chip on">{{ b.game.away }} &#64; {{ b.game.home }}</span>
+        <span class="note">Week {{ b.game.week }} · {{ b.game.gameday + 'T12:00:00' | date: 'EEE MMM d' }} · {{ b.game.gametime }} ET</span>
+      }
+    </div>
+  </header>
+
+  @if (store.error(); as err) {
+    <div class="alert alert-danger m-3 py-2" role="alert">{{ err }}</div>
+  }
+
+  @if (store.bundle(); as b) {
+    <app-game-bar />
+    <app-scenario-tabs />
+
+    <section class="panels">
+      <app-injuries-panel class="injuries" />
+      <app-stacks-panel class="stacks" />
+    </section>
+
+    <section class="table-area">
+      <div class="table-toolbar">
+        <label class="form-check-label small">
+          <input class="form-check-input me-1" type="checkbox" [checked]="store.hideInactive()" (change)="toggleHidden($event)" />
+          Hide players with no target or carry share
+        </label>
+        <span class="note">
+          Stats through week {{ b.meta.through_week }} · data generated {{ b.meta.generated_at | date: 'MMM d, h:mm a' }}
+          · DraftKings Showdown pricing
+          @if (b.dk.unmatched.length) {
+            · no nflverse stats for {{ b.dk.unmatched.join(', ') }}
+          }
+        </span>
+      </div>
+      <app-projection-table />
+    </section>
+
+    <section class="bottom">
+      <app-scenario-compare />
+      <app-defense-panel />
+    </section>
+  } @else if (store.loading() || !store.ready()) {
+    <p class="p-4 note">Loading…</p>
+  } @else if (!store.error()) {
+    <div class="empty">
+      <p class="mb-1"><b>No slate loaded yet.</b></p>
+      <p class="note mb-0">
+        Put the DraftKings Showdown salary export (<code>DKSalaries.csv</code>) in <code>data/slates/</code> and reload
+        this page. The newest file there is the game shown.
+      </p>
+    </div>
+  }
+
+  <!-- Footer placeholder: replace the content as needed. -->
+  <footer class="foot">
+    <span>Showdown Calculator</span>
+    <span>Data: nflverse · DraftKings · Open-Meteo</span>
+  </footer>
+</div>
