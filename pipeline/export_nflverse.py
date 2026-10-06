@@ -3,6 +3,8 @@
 Pulls season data with nflreadpy and writes small, app-ready CSVs to
 data/nflverse/<season>/ which the Node server reads at runtime.
 
+Averages cover each team's most recent games of the season only (--games, default 4).
+
 Usage:
     pipeline/.venv/bin/python pipeline/export_nflverse.py --season 2026
 """
@@ -68,7 +70,7 @@ def safe_div(num: pl.Expr, den: pl.Expr) -> pl.Expr:
     return pl.when(den > 0).then(num / den).otherwise(None)
 
 
-def build(season: int, out_dir: Path) -> None:
+def build(season: int, out_dir: Path, games: int = 4) -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
 
     print("loading schedules…")
@@ -89,10 +91,16 @@ def build(season: int, out_dir: Path) -> None:
     injuries = nfl.load_injuries(season)
     print("loading players…")
     players = nfl.load_players().select("gsis_id", "pfr_id")
-    print("loading last season's player stats (for touch caps)…")
-    prev_ps = nfl.load_player_stats(season - 1)
 
     through_week = int(ps["week"].max()) if ps.height else 0
+
+    # Each team's most recent `games` games this season: the window every average below is taken over.
+    recent = (
+        ts.select("game_id", "team", "week")
+        .with_columns(pl.col("week").rank("dense", descending=True).over("team").alias("_n"))
+        .filter(pl.col("_n") <= games)
+        .select("game_id", "team")
+    )
 
     # ---- schedules -------------------------------------------------------
     sched_out = sched.filter(pl.col("game_type") == "REG").select(
@@ -171,7 +179,7 @@ def build(season: int, out_dir: Path) -> None:
     ).filter(pl.col("offense_snaps") > 0)
 
     offense_pos = ["QB", "RB", "FB", "WR", "TE", "K"]
-    pw = (
+    pw_all = (
         ps.filter(pl.col("position").is_in(offense_pos))
         .with_columns(
             pl.when(pl.col("position") == "K").then(dk_kicker_points()).otherwise(dk_offense_points()).alias("dk_points")
@@ -211,6 +219,7 @@ def build(season: int, out_dir: Path) -> None:
         .with_columns(pl.col("dk_points").round(2))
         .sort("team", "week", "dk_points", descending=[False, False, True])
     )
+    pw = pw_all.join(recent, on=["game_id", "team"], how="semi")
 
     # ---- DST weekly ------------------------------------------------------
     c = lambda name: pl.col(name).fill_null(0)  # noqa: E731
@@ -235,40 +244,25 @@ def build(season: int, out_dir: Path) -> None:
             "team", "game_id", "week", pl.col("opponent_team").alias("opponent"),
             pl.col("dk_points").round(2),
         )
+        .join(recent, on=["game_id", "team"], how="semi")
     )
     player_weekly = pl.concat([pw, dst], how="diagonal_relaxed")
     player_weekly.write_csv(out_dir / "player_weekly.csv")
 
-    # ---- player season (season-to-date inputs) ----------------------------
+    # ---- player season (inputs over the recent-games window) ---------------
     pw_team = pw.join(
         team_games.select("game_id", "team", "team_targets", "team_carries", "team_rz_targets", "team_rz_carries"),
         on=["game_id", "team"], how="left",
     )
-    latest_team = (
-        player_weekly.sort("week").group_by("player_id").agg(pl.col("team").last().alias("current_team"))
+    latest_team = pw_all.sort("week").group_by("player_id").agg(pl.col("team").last().alias("current_team"))
+    # Touch cap: the most touches in any game this season (not just the window).
+    max_touches = pw_all.group_by("player_id").agg(
+        (pl.col("carries") + pl.col("receptions")).max().alias("max_touches")
     )
-    # Touch cap: the most touches in any game over this season and last.
-    max_touches = (
-        pl.concat([
-            prev_ps.select("player_id", (pl.col("carries").fill_null(0) + pl.col("receptions").fill_null(0)).alias("touches")),
-            pw.select("player_id", (pl.col("carries") + pl.col("receptions")).alias("touches")),
-        ])
-        .group_by("player_id")
-        .agg(pl.col("touches").max().alias("max_touches"))
-    )
-    # Last season's counting stats: the prior that this season's small-sample efficiency is blended toward.
-    prev_reg = prev_ps.filter(pl.col("season_type") == "REG")
-    prev_counts = prev_reg.group_by("player_id").agg(
-        pl.col("targets").fill_null(0).sum().alias("prev_targets"),
-        pl.col("receptions").fill_null(0).sum().alias("prev_receptions"),
-        pl.col("receiving_yards").fill_null(0).sum().alias("prev_rec_yds"),
-        pl.col("carries").fill_null(0).sum().alias("prev_carries"),
-        pl.col("rushing_yards").fill_null(0).sum().alias("prev_rush_yds"),
-    )
-    # League efficiency by position (last full season), the fallback for players with little history.
+    # League efficiency by position over the same window, the fallback for players with a small sample.
     position_efficiency = {}
     for r in (
-        prev_reg.filter(pl.col("position").is_in(["QB", "RB", "WR", "TE"]))
+        pw.filter(pl.col("position").is_in(["QB", "RB", "WR", "TE"]))
         .group_by("position")
         .agg(
             pl.col("targets").sum(), pl.col("receptions").sum(), pl.col("receiving_yards").sum(),
@@ -312,11 +306,6 @@ def build(season: int, out_dir: Path) -> None:
         )
         .join(latest_team, on="player_id", how="left")
         .join(max_touches, on="player_id", how="left")
-        .join(prev_counts, on="player_id", how="left")
-        .with_columns(
-            pl.col(c).fill_null(0)
-            for c in ["prev_targets", "prev_receptions", "prev_rec_yds", "prev_carries", "prev_rush_yds"]
-        )
         .drop("team_targets", "team_carries", "team_rz_targets", "team_rz_carries")
     )
     dst_season = dst.group_by("player_id").agg(
@@ -331,7 +320,8 @@ def build(season: int, out_dir: Path) -> None:
 
     # ---- team season -----------------------------------------------------
     team_season = (
-        team_games.group_by("team")
+        team_games.join(recent, on=["game_id", "team"], how="semi")
+        .group_by("team")
         .agg(
             pl.len().alias("games"),
             *[pl.col(x).sum() for x in [
@@ -367,64 +357,49 @@ def build(season: int, out_dir: Path) -> None:
     ).row(0, named=True)
     team_season.drop("_plays", "_dropbacks").write_csv(out_dir / "team_season.csv")
 
-    # ---- team defense ----------------------------------------------------
-    dropbacks_faced = (
+    # ---- pass-rush pressure (PFR charting) ---------------------------------
+    # Per game: pressures by the defense, over the dropbacks of the offense it faced.
+    pressure_games = adv_def.group_by("game_id", "team").agg(pl.col("def_pressures").sum().alias("pressures")).join(
         pbp.filter(pl.col("qb_dropback") == 1)
-        .group_by("game_id", pl.col("defteam").alias("team"))
-        .agg(pl.len().alias("opp_dropbacks"))
+        .group_by("game_id", pl.col("defteam").alias("team"), pl.col("posteam").alias("offense"))
+        .agg(pl.len().alias("dropbacks")),
+        on=["game_id", "team"],
     )
-    def_pen = (
-        pbp.filter(pl.col("penalty_team") == pl.col("defteam"))
-        .group_by("game_id", pl.col("defteam").alias("team"))
-        .agg(
-            (pl.col("penalty_type") == "Defensive Pass Interference").sum().alias("dpi"),
-            (pl.col("penalty_type") == "Defensive Holding").sum().alias("def_holding"),
-        )
-    )
-    pfr_def = adv_def.group_by("game_id", "team").agg(
-        pl.col("def_pressures").sum().alias("pressures"),
-        pl.col("def_tackles_combined").sum().alias("tackles"),
-    )
-    opp_off = ts.select(
-        "game_id", pl.col("opponent_team").alias("team"),
-        pl.col("rushing_yards").alias("rush_yds_allowed"),
-        pl.col("receiving_yards").alias("rec_yds_allowed"),
-        pl.col("carries").alias("opp_rush_att"),
-    )
-    # EPA/play allowed — a free stand-in for DVOA, split by pass and rush.
-    epa_allowed = (
-        pbp.filter(pl.col("epa").is_not_null() & ((pl.col("pass") == 1) | (pl.col("rush") == 1)))
-        .group_by(pl.col("defteam").alias("team"))
-        .agg(
-            pl.col("epa").filter(pl.col("pass") == 1).mean().round(3).alias("pass_epa_allowed"),
-            pl.col("epa").filter(pl.col("rush") == 1).mean().round(3).alias("rush_epa_allowed"),
-        )
-    )
-    defense = (
-        ts.select("game_id", "team", "def_sacks", "def_fumbles_forced", "def_interceptions")
-        .join(dropbacks_faced, on=["game_id", "team"], how="left")
-        .join(def_pen, on=["game_id", "team"], how="left")
-        .join(pfr_def, on=["game_id", "team"], how="left")
-        .join(opp_off, on=["game_id", "team"], how="left")
-        .fill_null(0)
+    rate = (pl.col("pressures").sum() / pl.col("dropbacks").sum() * 100).round(1)
+    def_pressure = (
+        pressure_games.join(recent, on=["game_id", "team"], how="semi")
         .group_by("team")
+        .agg(rate.alias("pressure_rate"))
+    )
+    ol_pressure = (
+        pressure_games.join(recent, left_on=["game_id", "offense"], right_on=["game_id", "team"], how="semi")
+        .group_by(pl.col("offense").alias("team"))
+        .agg(rate.alias("pressure_allowed"))
+    )
+
+    # ---- team defense: DraftKings points allowed by position ---------------
+    dvp_pos = ["QB", "RB", "WR", "TE", "K"]
+    allowed = [f"{p.lower()}_allowed" for p in dvp_pos] + ["total_allowed"]
+    defense = (
+        pw_all.with_columns(pl.col("position").replace("FB", "RB"))
+        .filter(pl.col("position").is_in(dvp_pos))
+        # The defense's own recent-games window, not the offense's.
+        .join(recent, left_on=["game_id", "opponent"], right_on=["game_id", "team"], how="semi")
+        .group_by(pl.col("opponent").alias("team"), "game_id")
         .agg(
-            pl.len().alias("games"),
-            *[pl.col(x).mean().round(1) for x in [
-                "def_sacks", "def_fumbles_forced", "def_interceptions", "tackles", "dpi", "def_holding",
-                "rush_yds_allowed", "rec_yds_allowed", "opp_rush_att",
-            ]],
-            (pl.col("pressures").sum() / pl.col("opp_dropbacks").sum() * 100).round(1).alias("pressure_rate"),
+            *[pl.col("dk_points").filter(pl.col("position") == p).sum().alias(f"{p.lower()}_allowed") for p in dvp_pos],
+            pl.col("dk_points").sum().alias("total_allowed"),
         )
-        .join(epa_allowed, on="team", how="left")
-        # Ranks among the league: 1 = toughest defense on that measure.
+        .group_by("team")
+        .agg(pl.len().alias("games"), *[pl.col(x).mean().round(1) for x in allowed])
+        # Ranks among the league: 1 = toughest defense (fewest points allowed).
+        .with_columns(pl.col(x).rank("min").cast(pl.Int32).alias(x.replace("_allowed", "_rank")) for x in allowed)
+        .join(def_pressure, on="team", how="left")
+        .join(ol_pressure, on="team", how="left")
+        # Pressure ranks: 1 = most pressure generated by the defense, 1 = least allowed by the offensive line.
         .with_columns(
-            pl.col("def_sacks").rank("min", descending=True).cast(pl.Int32).alias("def_sacks_rank"),
             pl.col("pressure_rate").rank("min", descending=True).cast(pl.Int32).alias("pressure_rate_rank"),
-            pl.col("rush_yds_allowed").rank("min").cast(pl.Int32).alias("rush_yds_allowed_rank"),
-            pl.col("rec_yds_allowed").rank("min").cast(pl.Int32).alias("rec_yds_allowed_rank"),
-            pl.col("pass_epa_allowed").rank("min").cast(pl.Int32).alias("pass_epa_allowed_rank"),
-            pl.col("rush_epa_allowed").rank("min").cast(pl.Int32).alias("rush_epa_allowed_rank"),
+            pl.col("pressure_allowed").rank("min").cast(pl.Int32).alias("pressure_allowed_rank"),
         )
         .sort("team")
     )
@@ -441,6 +416,7 @@ def build(season: int, out_dir: Path) -> None:
     manifest = {
         "season": season,
         "through_week": through_week,
+        "window_games": games,
         "injury_week": latest_inj_week,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "league": {
@@ -449,15 +425,16 @@ def build(season: int, out_dir: Path) -> None:
         },
     }
     (out_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
-    print(f"wrote {out_dir} (through week {through_week})")
+    print(f"wrote {out_dir} (through week {through_week}, last {games} games per team)")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--season", type=int, required=True)
     parser.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "data" / "nflverse")
+    parser.add_argument("--games", type=int, default=4, help="each team's most recent N games to average over")
     args = parser.parse_args()
-    build(args.season, args.out / str(args.season))
+    build(args.season, args.out / str(args.season), args.games)
 
 
 if __name__ == "__main__":

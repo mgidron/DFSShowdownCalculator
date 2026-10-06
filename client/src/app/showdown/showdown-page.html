@@ -29,7 +29,7 @@
           Hide players with no target or carry share
         </label>
         <span class="note">
-          Stats through week {{ b.meta.through_week }} · data generated {{ b.meta.generated_at | date: 'MMM d, h:mm a' }}
+          Stats through week {{ b.meta.through_week }}@if (b.meta.window_games) { · last {{ b.meta.window_games }} games per team } · data generated {{ b.meta.generated_at | date: 'MMM d, h:mm a' }}
           · DraftKings Showdown pricing
           @if (b.dk.unmatched.length) {
             · no nflverse stats for {{ b.dk.unmatched.join(', ') }}

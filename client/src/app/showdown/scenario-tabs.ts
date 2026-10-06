@@ -26,7 +26,7 @@ import { ShowdownStore } from './showdown.store';
               [attr.aria-selected]="s.id === store.activeScenarioId()"
               (click)="store.activeScenarioId.set(s.id)"
               (dblclick)="s.id !== 'baseline' && editing.set(s.id)"
-              [title]="s.id === 'baseline' ? 'Season averages and Vegas lines' : 'Double-click to rename'"
+              [title]="s.id === 'baseline' ? 'Recent-game averages and Vegas lines' : 'Double-click to rename'"
             >
               {{ s.name }}
             </button>
@@ -48,7 +48,7 @@ import { ShowdownStore } from './showdown.store';
         <option value="__dup">Duplicate current scenario</option>
       </select>
       <button type="button" class="btn btn-sm btn-outline-secondary ms-auto reset" (click)="store.resetScenario()">
-        Reset {{ store.activeScenario()?.name }} to season averages
+        Reset {{ store.activeScenario()?.name }} to recent-game averages
       </button>
     </div>
   `,

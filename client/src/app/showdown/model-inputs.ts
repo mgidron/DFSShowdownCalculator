@@ -43,7 +43,7 @@ export interface Scenario {
 export type PresetId = 'baseline' | 'close' | 'blowout' | 'upset' | 'shootout';
 
 export const PRESETS: { id: PresetId; name: string; description: string }[] = [
-  { id: 'baseline', name: 'Baseline', description: 'Season averages and Vegas lines' },
+  { id: 'baseline', name: 'Baseline', description: 'Recent-game averages and Vegas lines' },
   { id: 'close', name: 'Close game', description: 'Possession splits evenly; neither team abandons its script' },
   { id: 'blowout', name: 'Favorite blowout', description: 'Favorite runs the clock; underdog passes to catch up' },
   { id: 'upset', name: 'Underdog leads', description: 'Underdog leans on the run; favorite passes more' },
@@ -73,8 +73,8 @@ function positionRate(eff: Efficiency, position: string, rate: RateName): number
 }
 
 /**
- * Efficiency defaults blend this season with last season by sample size, falling back to the
- * position average — three-game rates alone are too noisy (see docs/model-notes.md).
+ * Efficiency defaults blend the recent-games sample with the position average by sample size —
+ * a few games of rates alone are too noisy (see docs/model-notes.md).
  */
 function rawDefault(p: PlayerRow, eff: Efficiency): PlayerEditable {
   const tgt = p.tgtShare ?? 0;
@@ -86,19 +86,16 @@ function rawDefault(p: PlayerRow, eff: Efficiency): PlayerEditable {
     carShare: car,
     catchRate: blendRate(
       { made: s.receptions * 100, attempts: s.targets },
-      { made: s.prevReceptions * 100, attempts: s.prevTargets },
       positionRate(eff, p.position, 'catch_rate'),
       EFFICIENCY_K.catchRate,
     ),
     ypc: blendRate(
       { made: s.recYds, attempts: s.receptions },
-      { made: s.prevRecYds, attempts: s.prevReceptions },
       positionRate(eff, p.position, 'ypc'),
       EFFICIENCY_K.ypc,
     ),
     ypr: blendRate(
       { made: s.rushYds, attempts: s.carries },
-      { made: s.prevRushYds, attempts: s.prevCarries },
       positionRate(eff, p.position, 'ypr'),
       EFFICIENCY_K.ypr,
     ),
@@ -111,7 +108,7 @@ const SHARE_FIELDS = ['tgtShare', 'carShare', 'rzTgtShare', 'rzCarShare'] as con
 const teamDefaults = new WeakMap<PlayerRow, PlayerEditable>();
 
 /**
- * Season-to-date defaults. Shares are measured over the games each player played, so when
+ * Recent-games defaults. Shares are measured over the games each player played, so when
  * players have missed time a team's shares add up to more (or less) than 100%. Default shares
  * are scaled so the active players sum to 100%; user edits are kept exactly as entered.
  */

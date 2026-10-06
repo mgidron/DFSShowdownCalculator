@@ -10,7 +10,7 @@ npm run data:setup   # one-time: Python venv with nflreadpy + polars
 npm run data         # pull nflverse data → data/nflverse/<season>/*.csv
 ```
 
-Re-run `npm run data` whenever new games, snap counts or injury reports are published. The server picks up new files without a restart.
+Averages cover each team's last 4 games of the current season; pass `--games N` to `pipeline/export_nflverse.py` to change the window. Re-run `npm run data` whenever new games, snap counts or injury reports are published. The server picks up new files without a restart.
 
 ## Run
 
@@ -24,7 +24,7 @@ The app breaks down one Showdown at a time. Export the Showdown contest's salari
 
 | Path | What |
 |---|---|
-| `pipeline/export_nflverse.py` | nflreadpy export: schedules/lines, player weekly + season shares, DK points, team pace/TOP, defense, injuries |
+| `pipeline/export_nflverse.py` | nflreadpy export: schedules/lines, player weekly + recent-game shares, DK points, team pace/TOP, defense, injuries |
 | `server/src/` | Express API: `/api/current` (game from the newest file in `data/slates/`), `/api/games/:id` (matchup bundle with weather) |
 | `client/src/app/projection/engine.ts` | Pure projection engine (tested in `engine.spec.ts`, including the original Google Sheet's numbers) |
 | `client/src/app/showdown/` | UI: game bar, scenarios, injuries, stacks, projection table with editable shares, defense |

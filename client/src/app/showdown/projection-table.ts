@@ -89,19 +89,18 @@ export class ProjectionTable {
     this.store.setPlayer(r.key, 'include', (event.target as HTMLInputElement).checked);
   }
 
-  /** Raw season numbers behind a blended efficiency default, e.g. "2026: 4.9 on 18 rec · 2025: 10.8 on 76 rec". */
+  /** Raw numbers behind a blended efficiency default, e.g. "Recent games: 4.9 on 18 rec". */
   protected rateTitle(r: Row, kind: 'catch' | 'ypc' | 'ypr'): string {
     const s = r.p.sample;
-    const season = this.store.bundle()?.meta.season ?? 0;
     const fmt = (made: number, n: number, unit: string, pct: boolean) =>
       n ? `${pct ? Math.round((made / n) * 100) + '%' : (made / n).toFixed(1)} on ${n} ${unit}` : `no ${unit}`;
-    const [cur, prev] =
+    const cur =
       kind === 'catch'
-        ? [fmt(s.receptions, s.targets, 'tgt', true), fmt(s.prevReceptions, s.prevTargets, 'tgt', true)]
+        ? fmt(s.receptions, s.targets, 'tgt', true)
         : kind === 'ypc'
-          ? [fmt(s.recYds, s.receptions, 'rec', false), fmt(s.prevRecYds, s.prevReceptions, 'rec', false)]
-          : [fmt(s.rushYds, s.carries, 'car', false), fmt(s.prevRushYds, s.prevCarries, 'car', false)];
-    return `${season}: ${cur} · ${season - 1}: ${prev}`;
+          ? fmt(s.recYds, s.receptions, 'rec', false)
+          : fmt(s.rushYds, s.carries, 'car', false);
+    return `Recent games: ${cur}`;
   }
 
   /** A team's shares should add up to 100%. */

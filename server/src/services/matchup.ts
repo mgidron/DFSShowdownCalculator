@@ -141,11 +141,6 @@ function toPlayerRow(r: Row | undefined, dk: DkEntry | null, team: string, injur
       recYds: num(r, 'receiving_yards') ?? 0,
       carries: num(r, 'carries') ?? 0,
       rushYds: num(r, 'rushing_yards') ?? 0,
-      prevTargets: num(r, 'prev_targets') ?? 0,
-      prevReceptions: num(r, 'prev_receptions') ?? 0,
-      prevRecYds: num(r, 'prev_rec_yds') ?? 0,
-      prevCarries: num(r, 'prev_carries') ?? 0,
-      prevRushYds: num(r, 'prev_rush_yds') ?? 0,
     },
   };
 }

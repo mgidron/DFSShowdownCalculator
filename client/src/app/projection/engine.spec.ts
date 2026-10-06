@@ -189,18 +189,19 @@ describe('kicker projection', () => {
 
 describe('efficiency blending', () => {
   it('falls back to the position average with no history', () => {
-    expect(blendRate({ made: 0, attempts: 0 }, { made: 0, attempts: 0 }, 10.1, 25)).toBeCloseTo(10.1, 6);
+    expect(blendRate({ made: 0, attempts: 0 }, 10.1, 25)).toBeCloseTo(10.1, 6);
   });
 
-  it('keeps a small, extreme sample close to last season', () => {
-    // Tyler Warren: 4.9 YPC on 18 catches this year, 10.75 on 76 last year, TE average 10.14.
-    const ypc = blendRate({ made: 89, attempts: 18 }, { made: 817, attempts: 76 }, 10.14, EFFICIENCY_K.ypc);
+  it('pulls a small, extreme sample toward the position average', () => {
+    // Tyler Warren: 4.9 YPC on 18 catches, TE average 10.14.
+    const ypc = blendRate({ made: 89, attempts: 18 }, 10.14, EFFICIENCY_K.ypc);
+    expect(ypc).toBeCloseTo((89 + 10.14 * 25) / 43, 6);
     expect(ypc).toBeGreaterThan(7.5);
     expect(ypc).toBeLessThan(9);
   });
 
   it('lets a large sample dominate the prior', () => {
-    const rate = blendRate({ made: 600, attempts: 1000 }, { made: 0, attempts: 0 }, 4, 25);
+    const rate = blendRate({ made: 600, attempts: 1000 }, 4, 25);
     expect(rate).toBeCloseTo((600 + 4 * 25) / 1025, 6);
     expect(rate).toBeLessThan(0.7);
   });

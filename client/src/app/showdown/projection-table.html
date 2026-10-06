@@ -62,25 +62,25 @@
         </tr>
         <tr class="col-head">
           <th class="sticky-col" scope="col">Player</th>
-          <th scope="col">Pos</th>
-          <th scope="col" class="num">Sal</th>
-          <th scope="col" class="num" title="Season snap share">Snap%</th>
-          <th scope="col" class="num" title="Share of team targets">Tgt%</th>
-          <th scope="col" class="num" title="Share of team carries">Car%</th>
-          <th scope="col" class="num" title="Receptions per target">Catch%</th>
-          <th scope="col" class="num" title="Yards per catch">YPC</th>
-          <th scope="col" class="num" title="Yards per rush">YPR</th>
-          <th scope="col" class="num" title="Share of team red-zone targets">RZ Tgt%</th>
-          <th scope="col" class="num" title="Average depth of target (air yards per target)">aDOT</th>
-          <th scope="col" class="num">Tgts</th>
-          <th scope="col" class="num">Car</th>
-          <th scope="col" class="num">Rec</th>
-          <th scope="col" class="num">Yds</th>
-          <th scope="col" class="num" title="Expected touchdowns">TD</th>
-          <th scope="col" class="num">Proj</th>
-          <th scope="col" class="num" title="Captain: 1.5× points">CPT</th>
-          <th scope="col" class="num" title="85th percentile outcome">Ceil</th>
-          <th scope="col" class="num" title="Projected points per $1,000 of salary">Value</th>
+          <th scope="col" title="Position">Pos</th>
+          <th scope="col" class="num" title="DraftKings FLEX salary. Captain costs 1.5× this">Sal</th>
+          <th scope="col" class="num" title="Share of the team's offensive snaps the player was on the field for, over recent games">Snap%</th>
+          <th scope="col" class="num" title="Target share: the percentage of the team's pass targets that go to this player. Editable">Tgt%</th>
+          <th scope="col" class="num" title="Carry share: the percentage of the team's rushing attempts that go to this player. Editable">Car%</th>
+          <th scope="col" class="num" title="Catch rate: receptions as a percentage of targets. Editable">Catch%</th>
+          <th scope="col" class="num" title="Yards per catch: receiving yards per reception. Editable">YPC</th>
+          <th scope="col" class="num" title="Yards per rush: rushing yards per carry. Editable">YPR</th>
+          <th scope="col" class="num" title="Red-zone target share: the percentage of the team's targets inside the opponent's 20-yard line. Used to split receiving touchdowns. Editable">RZ Tgt%</th>
+          <th scope="col" class="num" title="Average depth of target: air yards per target. Higher means deeper routes. Context only">aDOT</th>
+          <th scope="col" class="num" title="Projected targets: team pass attempts × target share">Tgts</th>
+          <th scope="col" class="num" title="Projected carries: team rushing attempts × carry share">Car</th>
+          <th scope="col" class="num" title="Projected receptions: targets × catch rate">Rec</th>
+          <th scope="col" class="num" title="Projected yards: receiving plus rushing. For the starting QB: passing / rushing">Yds</th>
+          <th scope="col" class="num" title="Expected touchdowns, split from the team's implied point total. For the starting QB this includes passing TDs">TD</th>
+          <th scope="col" class="num" title="Projected DraftKings points at the FLEX spot">Proj</th>
+          <th scope="col" class="num" title="Projected DraftKings points as Captain: 1.5× the FLEX projection">CPT</th>
+          <th scope="col" class="num" title="Ceiling: the 85th-percentile outcome in DraftKings points">Ceil</th>
+          <th scope="col" class="num" title="Projected points per $1,000 of FLEX salary">Value</th>
         </tr>
         @for (r of t.rows; track r.key) {
           <tr [class.excluded]="!r.e.include">
@@ -104,7 +104,7 @@
             <td class="num muted">{{ r.p.snapPct === null || r.p.position === 'K' ? '—' : (r.p.snapPct | number: '1.0-0') + '%' }}</td>
             @if (r.p.position === 'K' || r.p.position === 'DST') {
               <td colspan="8" class="note">
-                {{ r.p.position === 'K' ? 'Season DK avg scaled by implied total' : 'Season DK avg adjusted for opponent implied total' }}
+                {{ r.p.position === 'K' ? 'Recent DK avg scaled by implied total' : 'Recent DK avg adjusted for opponent implied total' }}
                 @if (r.p.dkAvg !== null) {
                   · avg {{ r.p.dkAvg | number: '1.1-1' }}
                 }
@@ -114,8 +114,8 @@
               <td class="num">—</td>
               <td class="num">—</td>
             } @else {
-              <td class="num" [title]="'Season share ' + (r.p.tgtShare ?? 0) + '%'"><app-ed [value]="r.e.tgtShare" [changed]="changed(r, 'tgtShare')" [label]="r.p.name + ' target share'" (valueChange)="set(r, 'tgtShare', $event)" /></td>
-              <td class="num" [title]="'Season share ' + (r.p.carShare ?? 0) + '%'"><app-ed [value]="r.e.carShare" [changed]="changed(r, 'carShare')" [label]="r.p.name + ' carry share'" (valueChange)="set(r, 'carShare', $event)" /></td>
+              <td class="num" [title]="'Recent share ' + (r.p.tgtShare ?? 0) + '%'"><app-ed [value]="r.e.tgtShare" [changed]="changed(r, 'tgtShare')" [label]="r.p.name + ' target share'" (valueChange)="set(r, 'tgtShare', $event)" /></td>
+              <td class="num" [title]="'Recent share ' + (r.p.carShare ?? 0) + '%'"><app-ed [value]="r.e.carShare" [changed]="changed(r, 'carShare')" [label]="r.p.name + ' carry share'" (valueChange)="set(r, 'carShare', $event)" /></td>
               <td class="num" [title]="rateTitle(r, 'catch')"><app-ed [value]="r.e.catchRate" [step]="1" [digits]="0" [changed]="changed(r, 'catchRate')" [label]="r.p.name + ' catch rate'" (valueChange)="set(r, 'catchRate', $event)" /></td>
               <td class="num" [title]="rateTitle(r, 'ypc')"><app-ed [value]="r.e.ypc" [changed]="changed(r, 'ypc')" [label]="r.p.name + ' yards per catch'" (valueChange)="set(r, 'ypc', $event)" /></td>
               <td class="num" [title]="rateTitle(r, 'ypr')"><app-ed [value]="r.e.ypr" [changed]="changed(r, 'ypr')" [label]="r.p.name + ' yards per rush'" (valueChange)="set(r, 'ypr', $event)" /></td>
@@ -138,7 +138,7 @@
                 @if (r.proj.touchCapExceeded) {
                   <span
                     class="cap"
-                    [title]="'Projected ' + (r.proj.touches | number: '1.0-0') + ' touches exceeds his max of ' + r.p.maxTouches + ' over the last year'"
+                    [title]="'Projected ' + (r.proj.touches | number: '1.0-0') + ' touches exceeds his max of ' + r.p.maxTouches + ' this season'"
                     >⚠</span
                   >
                 }
@@ -172,7 +172,7 @@
   </table>
 </div>
 <p class="note mt-2 mb-0">
-  Default shares are season-to-date, scaled so each team's active players sum to 100% (hover a share for the raw season number). Catch%, YPC and YPR blend this season with last season by sample size, so a few games can't swing them far (hover for both seasons). Blue cells are edits in this scenario.
-  ⚠ next to Car means the RB is projected for more touches than his max over the last year.
+  Default shares cover each team's recent games, scaled so each team's active players sum to 100% (hover a share for the raw number). Catch%, YPC and YPR blend those games with the position average by sample size, so a few games can't swing them far (hover for the raw sample). Blue cells are edits in this scenario.
+  ⚠ next to Car means the RB is projected for more touches than his max in any game this season.
   ▲/▼ marks players whose red-zone target share differs from their overall share by 10+ points.
 </p>

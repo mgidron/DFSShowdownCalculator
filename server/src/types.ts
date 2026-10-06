@@ -7,13 +7,15 @@ export interface LeagueAverages {
   points_pg: number;
   sack_rate: number;
   sec_per_play: number;
-  /** Last season's league rates by position: catch_rate (0–100), ypc, ypr. */
+  /** League rates by position over the recent-games window: catch_rate (0–100), ypc, ypr. */
   efficiency?: Record<string, Partial<Record<'catch_rate' | 'ypc' | 'ypr', number>>>;
 }
 
 export interface Manifest {
   season: number;
   through_week: number;
+  /** Averages cover each team's most recent N games of the season. */
+  window_games?: number;
   injury_week: number;
   generated_at: string;
   league: LeagueAverages;
@@ -97,7 +99,7 @@ export interface PlayerRow {
   dkAvg: number | null;
   dkSd: number | null;
   dkAvgFromSite: number | null;
-  /** Counting stats behind the efficiency rates, this season and last. */
+  /** Counting stats behind the efficiency rates, over the recent-games window. */
   sample: EfficiencySample;
 }
 
@@ -107,11 +109,6 @@ export interface EfficiencySample {
   recYds: number;
   carries: number;
   rushYds: number;
-  prevTargets: number;
-  prevReceptions: number;
-  prevRecYds: number;
-  prevCarries: number;
-  prevRushYds: number;
 }
 
 export interface TeamBundle {
@@ -125,24 +122,25 @@ export interface TeamBundle {
 export interface DefenseRow {
   team: string;
   games: number;
-  def_sacks: number;
-  def_fumbles_forced: number;
-  def_interceptions: number;
-  tackles: number;
-  dpi: number;
-  def_holding: number;
-  pressure_rate: number;
-  rush_yds_allowed: number;
-  rec_yds_allowed: number;
-  opp_rush_att: number;
-  pass_epa_allowed: number;
-  rush_epa_allowed: number;
-  def_sacks_rank: number;
-  pressure_rate_rank: number;
-  rush_yds_allowed_rank: number;
-  rec_yds_allowed_rank: number;
-  pass_epa_allowed_rank: number;
-  rush_epa_allowed_rank: number;
+  /** DraftKings points allowed per game to each position; rank 1 = fewest allowed. */
+  qb_allowed: number;
+  rb_allowed: number;
+  wr_allowed: number;
+  te_allowed: number;
+  k_allowed: number;
+  total_allowed: number;
+  qb_rank: number;
+  rb_rank: number;
+  wr_rank: number;
+  te_rank: number;
+  k_rank: number;
+  total_rank: number;
+  /** Share of opponent dropbacks this defense pressured (0–100); rank 1 = most pressure. */
+  pressure_rate: number | null;
+  pressure_rate_rank: number | null;
+  /** Share of this team's own dropbacks its offensive line allowed pressure on (0–100); rank 1 = least allowed. */
+  pressure_allowed: number | null;
+  pressure_allowed_rank: number | null;
 }
 
 export interface InjuryRow {

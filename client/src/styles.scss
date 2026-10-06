@@ -126,3 +126,10 @@ input.ed {
 b + .note {
   margin-left: 4px;
 }
+
+/* Column headers with a hover description. */
+th[title] {
+  cursor: help;
+  text-decoration: underline dotted #adb5bd;
+  text-underline-offset: 3px;
+}

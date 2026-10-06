@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 
+import type { DefenseRow } from '../api/api.models';
 import { ShowdownStore } from './showdown.store';
 
 @Component({
@@ -9,44 +10,49 @@ import { ShowdownStore } from './showdown.store';
   template: `
     <div class="panel">
       <div class="panel-head">
-        <span>Team Defense</span>
-        <span class="sub">Per game, season to date · (#rank of 32, 1 = toughest) · context only, not a model input</span>
+        <span>DraftKings Points Allowed &amp; Line Pressure</span>
+        <span class="sub">Per game by position, last {{ store.bundle()?.meta?.window_games ?? 4 }} games · (#rank of 32, 1 = toughest) · context only, not a model input</span>
       </div>
       <div class="scroll">
         <table class="tbl">
           <thead>
             <tr>
-              <th>Team</th>
-              <th class="num">Sacks</th>
-              <th class="num">Pressure Rate</th>
-              <th class="num">Forced Fumbles</th>
-              <th class="num">INT</th>
-              <th class="num">Tackles</th>
-              <th class="num">Pass Interference</th>
-              <th class="num">Holding</th>
-              <th class="num" title="EPA per pass play allowed — a free stand-in for pass-defense DVOA">EPA/Pass</th>
-              <th class="num" title="EPA per rush play allowed">EPA/Rush</th>
-              <th class="num">Rush Yds Allowed</th>
-              <th class="num">Rec Yds Allowed</th>
-              <th class="num" title="Opponent rush attempts per game (mostly game flow)">Opp Rush Att</th>
+              <th>Defense</th>
+              <th class="num" title="DraftKings points this defense allows per game to opposing quarterbacks, with league rank (1 = fewest)">QB</th>
+              <th class="num" title="DraftKings points this defense allows per game to opposing running backs (fullbacks included), with league rank (1 = fewest)">RB</th>
+              <th class="num" title="DraftKings points this defense allows per game to opposing wide receivers, with league rank (1 = fewest)">WR</th>
+              <th class="num" title="DraftKings points this defense allows per game to opposing tight ends, with league rank (1 = fewest)">TE</th>
+              <th class="num" title="DraftKings points this defense allows per game to opposing kickers, with league rank (1 = fewest)">K</th>
+              <th class="num" title="DraftKings points this defense allows per game to all QB, RB, WR, TE and K combined, with league rank (1 = fewest)">Total</th>
+              <th class="num" title="Defensive line pressure rate: the share of opposing dropbacks on which this defense pressured the quarterback (hurry, hit or sack), with league rank (1 = most pressure)">DL Pressure%</th>
+              <th class="num" title="Offensive line pressure rate allowed: the share of the opposing offense's own dropbacks on which its line allowed pressure, with league rank (1 = least allowed). This is the line this defense faces">Opp OL Pressure% Allowed</th>
             </tr>
           </thead>
           <tbody>
             @for (d of store.bundle()?.defense ?? []; track d.team) {
               <tr>
                 <td><b>{{ d.team }}</b> <span class="note">vs {{ opponent(d.team) }}</span></td>
-                <td class="num">{{ d.def_sacks | number: '1.1-1' }} <span class="rk">#{{ d.def_sacks_rank }}</span></td>
-                <td class="num">{{ d.pressure_rate | number: '1.1-1' }}% <span class="rk">#{{ d.pressure_rate_rank }}</span></td>
-                <td class="num">{{ d.def_fumbles_forced | number: '1.1-1' }}</td>
-                <td class="num">{{ d.def_interceptions | number: '1.1-1' }}</td>
-                <td class="num">{{ d.tackles | number: '1.1-1' }}</td>
-                <td class="num">{{ d.dpi | number: '1.1-1' }}</td>
-                <td class="num">{{ d.def_holding | number: '1.1-1' }}</td>
-                <td class="num">{{ d.pass_epa_allowed | number: '1.2-2' }} <span class="rk">#{{ d.pass_epa_allowed_rank }}</span></td>
-                <td class="num">{{ d.rush_epa_allowed | number: '1.2-2' }} <span class="rk">#{{ d.rush_epa_allowed_rank }}</span></td>
-                <td class="num">{{ d.rush_yds_allowed | number: '1.1-1' }} <span class="rk">#{{ d.rush_yds_allowed_rank }}</span></td>
-                <td class="num">{{ d.rec_yds_allowed | number: '1.1-1' }} <span class="rk">#{{ d.rec_yds_allowed_rank }}</span></td>
-                <td class="num">{{ d.opp_rush_att | number: '1.1-1' }}</td>
+                <td class="num">{{ d.qb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.qb_rank }}</span></td>
+                <td class="num">{{ d.rb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.rb_rank }}</span></td>
+                <td class="num">{{ d.wr_allowed | number: '1.1-1' }} <span class="rk">#{{ d.wr_rank }}</span></td>
+                <td class="num">{{ d.te_allowed | number: '1.1-1' }} <span class="rk">#{{ d.te_rank }}</span></td>
+                <td class="num">{{ d.k_allowed | number: '1.1-1' }} <span class="rk">#{{ d.k_rank }}</span></td>
+                <td class="num">{{ d.total_allowed | number: '1.1-1' }} <span class="rk">#{{ d.total_rank }}</span></td>
+                <td class="num">
+                  @if (d.pressure_rate !== null) {
+                    {{ d.pressure_rate | number: '1.1-1' }}% <span class="rk">#{{ d.pressure_rate_rank }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="num">
+                  @let o = row(opponent(d.team));
+                  @if (o && o.pressure_allowed !== null) {
+                    {{ o.pressure_allowed | number: '1.1-1' }}% <span class="rk">{{ o.team }} #{{ o.pressure_allowed_rank }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
               </tr>
             }
           </tbody>
@@ -66,6 +72,10 @@ import { ShowdownStore } from './showdown.store';
 })
 export class DefensePanel {
   protected readonly store = inject(ShowdownStore);
+
+  protected row(team: string): DefenseRow | undefined {
+    return this.store.bundle()?.defense.find((d) => d.team === team);
+  }
 
   protected opponent(team: string): string {
     const g = this.store.bundle()?.game;

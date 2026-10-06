@@ -111,7 +111,7 @@ export interface PlayerProjection {
   dk: number;
   cpt: number;
   ceil: number;
-  /** RB projected touches exceed their max over the last year. */
+  /** RB projected touches exceed their max in any game this season. */
   touchCapExceeded: boolean;
   /** Red-zone target share differs sharply from overall share. */
   rzDivergence: number | null;
@@ -197,13 +197,11 @@ export interface RateSample {
 }
 
 /**
- * Two-stage sample-size blend for an efficiency rate. Last season is shrunk toward the position
- * average, then this season is shrunk toward that prior — so three games of 4.9 yards per catch
- * barely move a tight end who averaged 10.8 on 76 catches last year.
+ * Sample-size blend for an efficiency rate: the recent-games sample is shrunk toward the position
+ * average, so a handful of catches at 4.9 yards each can't drag a tight end's default that low.
  */
-export function blendRate(current: RateSample, previous: RateSample, positionRate: number, k: number): number {
-  const prior = (previous.made + positionRate * k) / (previous.attempts + k);
-  return (current.made + prior * k) / (current.attempts + k);
+export function blendRate(current: RateSample, positionRate: number, k: number): number {
+  return (current.made + positionRate * k) / (current.attempts + k);
 }
 
 // ---------------------------------------------------------------------------
