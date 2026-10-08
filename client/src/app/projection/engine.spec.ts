@@ -14,7 +14,7 @@ import {
   type TeamModelInput,
 } from './engine';
 
-const league = { tdsPerPoint: 0.108, passTdShare: 0.65, intRate: 0.022, pointsPg: 22.9, sackRate: 0.065, secPerPlay: 29.5 };
+const league = { tdsPerPoint: 0.108, passTdShare: 0.65, passTdRate: 0.045, intRate: 0.022, pointsPg: 22.9, sackRate: 0.065, secPerPlay: 29.5 };
 
 function player(key: string, position: string, over: Partial<PlayerModelInput> = {}): PlayerModelInput {
   return {
@@ -49,6 +49,7 @@ function sheetTeam(over: Partial<TeamModelInput> = {}): TeamModelInput {
     intRate: 0,
     tdsPerPoint: 0,
     passTdShare: 0.6,
+    passTdPct: 0,
     pointsPg: 22,
     players: [
       player('qb', 'QB', { isPrimaryQb: true }),
@@ -111,17 +112,34 @@ describe('projection engine', () => {
     expect(impliedTotals(49.5, 6.5)).toEqual({ away: 21.5, home: 28 });
   });
 
-  it('allocates expected TDs from the implied total by red-zone-weighted usage', () => {
-    const home = sheetTeam({ tdsPerPoint: 0.1, passTdShare: 0.6 });
+  it('blends passing TDs from the implied total with attempts × TD%, allocated by red-zone-weighted usage', () => {
+    // Vegas: 25 implied × 0.1 × 60% = 1.5 passing TDs. Volume: 35.4 attempts × 5% = 1.77.
+    const home = sheetTeam({ tdsPerPoint: 0.1, passTdShare: 0.6, passTdPct: 5 });
     const proj = projectGame({ total: 50, spread: 0, league, teams: [sheetTeam({ team: 'T2' }), home] });
     const t = proj.teams[1];
-    expect(t.expectedTds).toBeCloseTo(2.5, 6);
-    expect(t.passTds).toBeCloseTo(1.5, 6);
+    const passTds = (1.5 + 35.4 * 0.05) / 2;
+    expect(t.passTds).toBeCloseTo(passTds, 6);
+    expect(t.rushTds).toBeCloseTo(1.0, 6);
+    expect(t.expectedTds).toBeCloseTo(passTds + 1.0, 6);
     const recTds = t.players.reduce((a, p) => a + p.recTd, 0);
     const rushTds = t.players.reduce((a, p) => a + p.rushTd, 0);
-    expect(recTds).toBeCloseTo(1.5, 6);
+    expect(recTds).toBeCloseTo(passTds, 6);
     expect(rushTds).toBeCloseTo(1.0, 6);
-    expect(t.players.find((p) => p.key === 'qb')!.passTd).toBeCloseTo(1.5, 6);
+    expect(t.players.find((p) => p.key === 'qb')!.passTd).toBeCloseTo(passTds, 6);
+  });
+
+  it('moves passing TDs with pass volume and leaves rushing TDs on the implied total', () => {
+    const td = (over: Partial<TeamModelInput>) =>
+      projectGame({
+        total: 50,
+        spread: 0,
+        league,
+        teams: [sheetTeam({ team: 'T2' }), sheetTeam({ tdsPerPoint: 0.1, passTdShare: 0.6, passTdPct: 5, ...over })],
+      }).teams[1];
+    const base = td({});
+    expect(td({ passPct: 70 }).passTds).toBeGreaterThan(base.passTds);
+    expect(td({ passTdPct: 8 }).passTds).toBeGreaterThan(base.passTds);
+    expect(td({ passTdPct: 8 }).rushTds).toBeCloseTo(base.rushTds, 6);
   });
 
   it('projects excluded players to zero and leaves share sums visible', () => {

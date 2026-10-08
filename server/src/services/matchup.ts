@@ -132,6 +132,7 @@ function toPlayerRow(r: Row | undefined, dk: DkEntry | null, team: string, injur
     maxTouches: num(r, 'max_touches'),
     passAttempts: games ? attempts / games : 0,
     intRate: attempts ? (num(r, 'passing_interceptions') ?? 0) / attempts : null,
+    passTdRate: attempts ? (num(r, 'passing_tds') ?? 0) / attempts : null,
     dkAvg: num(r, 'dk_avg'),
     dkSd: num(r, 'dk_sd'),
     dkAvgFromSite: dk?.avgPoints ?? null,

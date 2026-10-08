@@ -3,6 +3,8 @@
 export interface LeagueAverages {
   tds_per_point: number;
   pass_td_share: number;
+  /** Passing TDs ÷ pass attempts, 0–1. Missing from exports made before this stat was added. */
+  pass_td_rate?: number;
   int_rate: number;
   points_pg: number;
   sack_rate: number;
@@ -68,6 +70,7 @@ export interface TeamSeason {
   points_allowed_pg: number;
   tds_per_point: number | null;
   pass_td_share: number | null;
+  pass_td_rate: number | null;
   int_rate: number | null;
 }
 
@@ -96,6 +99,7 @@ export interface PlayerRow {
   /** QB passing rates. */
   passAttempts: number;
   intRate: number | null;
+  passTdRate: number | null;
   dkAvg: number | null;
   dkSd: number | null;
   dkAvgFromSite: number | null;

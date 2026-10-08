@@ -27,6 +27,15 @@
                       (valueChange)="store.setTeam(t.team, 'passPct', $event)"
                     />%
                   </label>
+                  <label title="The QB's passing touchdowns as a percentage of pass attempts. Blended with the implied total to set passing TDs">
+                    TD
+                    <app-ed
+                      [value]="t.passTdPct"
+                      [changed]="teamChanged(t.team, 'passTdPct')"
+                      [label]="t.team + ' passing touchdown percentage'"
+                      (valueChange)="store.setTeam(t.team, 'passTdPct', $event)"
+                    />%
+                  </label>
                 </div>
                 <div class="team-sub">
                   <span>Dropbacks <b>{{ t.proj.dropbacks | number: '1.1-1' }}</b></span>

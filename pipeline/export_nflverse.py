@@ -343,6 +343,7 @@ def build(season: int, out_dir: Path, games: int = 4) -> None:
             (pl.col("points_against") / pl.col("games")).round(1).alias("points_allowed_pg"),
             safe_div(pl.col("team_pass_tds") + pl.col("team_rush_tds"), pl.col("points_for")).round(4).alias("tds_per_point"),
             safe_div(pl.col("team_pass_tds"), pl.col("team_pass_tds") + pl.col("team_rush_tds")).round(3).alias("pass_td_share"),
+            safe_div(pl.col("team_pass_tds"), pl.col("team_attempts")).round(4).alias("pass_td_rate"),
             safe_div(pl.col("team_ints"), pl.col("team_attempts")).round(4).alias("int_rate"),
         )
         .sort("team")
@@ -350,6 +351,7 @@ def build(season: int, out_dir: Path, games: int = 4) -> None:
     league = team_season.select(
         ((pl.col("team_pass_tds").sum() + pl.col("team_rush_tds").sum()) / pl.col("points_for").sum()).alias("tds_per_point"),
         (pl.col("team_pass_tds").sum() / (pl.col("team_pass_tds").sum() + pl.col("team_rush_tds").sum())).alias("pass_td_share"),
+        (pl.col("team_pass_tds").sum() / pl.col("team_attempts").sum()).alias("pass_td_rate"),
         (pl.col("team_ints").sum() / pl.col("team_attempts").sum()).alias("int_rate"),
         (pl.col("points_for").sum() / pl.col("games").sum()).alias("points_pg"),
         (pl.col("team_sacks").sum() / pl.col("_dropbacks").sum()).alias("sack_rate"),

@@ -4,7 +4,7 @@ import { Component, computed, inject } from '@angular/core';
 import type { PlayerRow } from '../api/api.models';
 import type { PlayerProjection, TeamProjection } from '../projection/engine';
 import { EdNumber } from './ed-number';
-import { playerKey, primaryQbKey, type PlayerEditable } from './model-inputs';
+import { playerKey, primaryQbKey, type PlayerEditable, type TeamEditable } from './model-inputs';
 import { ShowdownStore } from './showdown.store';
 
 interface Row {
@@ -21,6 +21,7 @@ interface TeamView {
   isHome: boolean;
   plays: number;
   passPct: number;
+  passTdPct: number;
   proj: TeamProjection;
   rows: Row[];
   hidden: number;
@@ -66,6 +67,7 @@ export class ProjectionTable {
         isHome: t.isHome,
         plays: teamInputs[index].plays,
         passPct: teamInputs[index].passPct,
+        passTdPct: teamInputs[index].passTdPct,
         proj: proj.teams[index],
         rows: shown,
         hidden: all.length - shown.length,
@@ -73,7 +75,7 @@ export class ProjectionTable {
     });
   });
 
-  protected teamChanged(team: string, field: 'plays' | 'passPct'): boolean {
+  protected teamChanged(team: string, field: keyof TeamEditable): boolean {
     return this.store.overrides().teams[team]?.[field] !== undefined;
   }
 

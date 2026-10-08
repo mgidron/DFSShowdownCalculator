@@ -25,6 +25,8 @@ export interface PlayerEditable {
 export interface TeamEditable {
   plays: number;
   passPct: number;
+  /** The QB's passing TDs as a percentage of pass attempts. */
+  passTdPct: number;
 }
 
 export interface Overrides {
@@ -63,6 +65,9 @@ const FALLBACK_EFFICIENCY: Efficiency = {
   TE: { catch_rate: 70, ypc: 10.2, ypr: 4.0 },
   QB: { catch_rate: 0, ypc: 0, ypr: 5.0 },
 };
+
+/** Fallback league passing-TD rate when the data export predates the stat. */
+const FALLBACK_PASS_TD_RATE = 0.045;
 
 type Efficiency = NonNullable<LeagueAverages['efficiency']>;
 type RateName = 'catch_rate' | 'ypc' | 'ypr';
@@ -131,6 +136,7 @@ export function leagueContext(b: MatchupBundle): LeagueContext {
   return {
     tdsPerPoint: l.tds_per_point,
     passTdShare: l.pass_td_share,
+    passTdRate: l.pass_td_rate ?? FALLBACK_PASS_TD_RATE,
     intRate: l.int_rate,
     pointsPg: l.points_pg,
     sackRate: l.sack_rate,
@@ -168,7 +174,21 @@ export function effectiveTeam(b: MatchupBundle, o: Overrides, index: 0 | 1): Tea
   return {
     plays: team.plays ?? defaultPlays(b, spread)[index],
     passPct: team.passPct ?? t.season?.pass_pct ?? 58,
+    passTdPct: team.passTdPct ?? defaultPassTdPct(b, o, index),
   };
+}
+
+/** The primary QB's own TD% when they have thrown enough, otherwise the team's; both shrunk toward the league. */
+function defaultPassTdPct(b: MatchupBundle, o: Overrides, index: 0 | 1): number {
+  const league = leagueContext(b);
+  const t = b.teams[index];
+  const qbKey = primaryQbKey(t, o);
+  const qb = t.players.find((p) => playerKey(p) === qbKey);
+  const rate =
+    qb && qb.passAttempts >= 10
+      ? shrink(qb.passTdRate, league.passTdRate, qb.games)
+      : shrink(t.season?.pass_td_rate ?? null, league.passTdRate, t.season?.games ?? 0);
+  return rate * 100;
 }
 
 /** Compute team-scaled defaults for every player in a freshly loaded matchup. */
@@ -208,6 +228,7 @@ export function buildModelInput(b: MatchupBundle, o: Overrides): GameModelInput 
       intRate: shrink(s?.int_rate ?? null, league.intRate, games),
       tdsPerPoint: shrink(s?.tds_per_point ?? null, league.tdsPerPoint, games),
       passTdShare: shrink(s?.pass_td_share ?? null, league.passTdShare, games),
+      passTdPct: edit.passTdPct,
       pointsPg: s?.points_pg ?? league.pointsPg,
       players: t.players.map((p): PlayerModelInput => {
         const e = effectivePlayer(p, o);

@@ -4,7 +4,8 @@
  * Follows the single-game method in docs/model-notes.md:
  *   Vegas → expected plays (pace × time of possession) → pass/run split →
  *   market share → targets/carries → catch rate & efficiency → yards,
- *   with touchdowns allocated from the implied team total by red-zone usage.
+ *   with touchdowns from the implied team total (passing TDs blended with attempts × TD%),
+ *   allocated by red-zone usage.
  * Everything is a pure function of its inputs so the UI can recompute on every edit.
  */
 
@@ -36,6 +37,8 @@ export const CPT_MULTIPLIER = 1.5;
 export interface LeagueContext {
   tdsPerPoint: number;
   passTdShare: number;
+  /** Passing TDs ÷ pass attempts, 0–1. */
+  passTdRate: number;
   intRate: number;
   pointsPg: number;
   sackRate: number;
@@ -79,6 +82,8 @@ export interface TeamModelInput {
   tdsPerPoint: number;
   /** Share of offensive TDs that are passing TDs, 0–1. */
   passTdShare: number;
+  /** The QB's passing TDs ÷ pass attempts, 0–100. */
+  passTdPct: number;
   /** Season points per game, used to scale kickers. */
   pointsPg: number;
   players: PlayerModelInput[];
@@ -248,6 +253,8 @@ const K_LEAGUE_AVG = 8;
 const DST_LEAGUE_AVG = 6;
 const DST_PTS_PER_OPP_POINT = 0.25;
 const RZ_WEIGHT = 0.5;
+/** Weight on attempts × TD% when estimating passing TDs; the rest stays on the implied total. */
+const PASS_TD_PCT_WEIGHT = 0.5;
 const RZ_DIVERGENCE_FLAG = 10;
 
 export function projectGame(input: GameModelInput): GameProjection {
@@ -282,9 +289,13 @@ function projectTeam(
   const carShareSum = sum(active.map((p) => p.carShare));
 
   // Touchdowns from the implied total, split pass/rush, allocated by red-zone-weighted usage.
-  const expectedTds = Math.max(0, implied) * t.tdsPerPoint;
-  const passTds = expectedTds * clamp(t.passTdShare, 0, 1);
-  const rushTds = expectedTds - passTds;
+  // Passing TDs are blended with a volume estimate (attempts × TD%) so they follow the QB and the script.
+  const vegasTds = Math.max(0, implied) * t.tdsPerPoint;
+  const vegasPassTds = vegasTds * clamp(t.passTdShare, 0, 1);
+  const volumePassTds = attempts * clamp(t.passTdPct, 0, 100) / 100;
+  const passTds = (1 - PASS_TD_PCT_WEIGHT) * vegasPassTds + PASS_TD_PCT_WEIGHT * volumePassTds;
+  const rushTds = vegasTds - vegasPassTds;
+  const expectedTds = passTds + rushTds;
   const recTdWeight = (p: PlayerModelInput) => RZ_WEIGHT * p.rzTgtShare + (1 - RZ_WEIGHT) * p.tgtShare;
   const rushTdWeight = (p: PlayerModelInput) => RZ_WEIGHT * p.rzCarShare + (1 - RZ_WEIGHT) * p.carShare;
   const recTdTotalWeight = sum(active.map(recTdWeight));
