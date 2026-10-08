@@ -6,4 +6,3 @@ npm-debug.log
 pipeline/.venv/
 __pycache__/
 data/nflverse/
-data/slates/
