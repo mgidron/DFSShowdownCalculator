@@ -1,5 +1,5 @@
 import { STADIUMS } from '../data/stadiums.js';
-import type { GameSummary, Weather } from '../types.js';
+import type { GameSummary, Weather, WeatherCondition } from '../types.js';
 
 const CACHE_MS = 30 * 60 * 1000;
 const cache = new Map<string, { at: number; weather: Weather }>();
@@ -15,6 +15,8 @@ interface OpenMeteoHourly {
   wind_speed_10m: (number | null)[];
   wind_direction_10m: (number | null)[];
   wind_gusts_10m: (number | null)[];
+  weather_code: (number | null)[];
+  is_day: (number | null)[];
 }
 
 /**
@@ -25,7 +27,8 @@ export async function getWeather(
   game: GameSummary,
   final?: { temp: number | null; wind: number | null },
 ): Promise<Weather | null> {
-  const stadium = STADIUMS[game.stadiumId];
+  // nflverse sometimes leaves the home team's `stadium_id` on a neutral-site game, so the stadium name wins.
+  const stadium = Object.values(STADIUMS).find((x) => x.name === game.stadium) ?? STADIUMS[game.stadiumId];
   const roof = game.roof ?? stadium?.roof ?? 'outdoors';
   const location = stadium ? `${stadium.name} · ${stadium.city}` : game.stadium;
   const base: Weather = {
@@ -39,6 +42,8 @@ export async function getWeather(
     windDir: null,
     rainChancePct: null,
     rainInches: null,
+    condition: null,
+    night: false,
     source: 'none',
   };
   if (base.indoor) return base;
@@ -55,7 +60,8 @@ export async function getWeather(
   const params = new URLSearchParams({
     latitude: String(stadium.lat),
     longitude: String(stadium.lon),
-    hourly: 'temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+    hourly:
+      'temperature_2m,precipitation_probability,precipitation,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day',
     temperature_unit: 'fahrenheit',
     wind_speed_unit: 'mph',
     precipitation_unit: 'inch',
@@ -75,6 +81,7 @@ export async function getWeather(
     const kickoffHour = `${game.gameday}T${game.gametime.slice(0, 2)}:00`;
     const i = Math.max(0, hourly.time.indexOf(kickoffHour));
     const dir = hourly.wind_direction_10m[i];
+    const rain = rainOverGame(hourly, i);
     const weather: Weather = {
       ...base,
       time: hourly.time[i] ?? null,
@@ -82,7 +89,9 @@ export async function getWeather(
       windMph: round(hourly.wind_speed_10m[i]),
       windGustMph: round(hourly.wind_gusts_10m[i]),
       windDir: dir === null || dir === undefined ? null : toCompass(dir),
-      ...rainOverGame(hourly, i),
+      ...rain,
+      condition: conditionOverGame(hourly, i, rain.rainChancePct),
+      night: hourly.is_day?.[i] === 0,
       source: 'forecast',
     };
     cache.set(game.gameId, { at: Date.now(), weather });
@@ -105,6 +114,39 @@ function rainOverGame(hourly: OpenMeteoHourly, kickoff: number): Pick<Weather, '
     rainChancePct: probs.length ? Math.max(...probs) : null,
     rainInches: amounts.length ? Math.round(amounts.reduce((a, b) => a + b, 0) * 100) / 100 : null,
   };
+}
+
+/** Sky conditions from least to most disruptive; a game shows the roughest one it will see. */
+const SEVERITY: WeatherCondition[] = ['clear', 'partly-cloudy', 'cloudy', 'fog', 'drizzle', 'rain', 'snow', 'storm'];
+
+/** WMO weather code (as Open-Meteo reports it) → condition. */
+function toCondition(code: number): WeatherCondition | null {
+  if (code <= 1) return 'clear';
+  if (code === 2) return 'partly-cloudy';
+  if (code === 3) return 'cloudy';
+  if (code === 45 || code === 48) return 'fog';
+  if (code >= 51 && code <= 57) return 'drizzle';
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return 'rain';
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return 'snow';
+  if (code >= 95) return 'storm';
+  return null;
+}
+
+/** Rain chance at which a game counts as rainy even when no single hour's code says rain. */
+const LIKELY_RAIN_PCT = 50;
+
+function conditionOverGame(hourly: OpenMeteoHourly, kickoff: number, rainChancePct: number | null): WeatherCondition | null {
+  let worst: WeatherCondition | null = null;
+  const raise = (c: WeatherCondition) => {
+    if (!worst || SEVERITY.indexOf(c) > SEVERITY.indexOf(worst)) worst = c;
+  };
+  for (const code of (hourly.weather_code ?? []).slice(kickoff, kickoff + GAME_HOURS)) {
+    const c = code === null ? null : toCondition(code);
+    if (c) raise(c);
+  }
+  // Hourly codes give the most likely sky, so a 70% chance of rain can still read "cloudy".
+  if (rainChancePct !== null && rainChancePct >= LIKELY_RAIN_PCT) raise('rain');
+  return worst;
 }
 
 function nextDay(isoDate: string): string {

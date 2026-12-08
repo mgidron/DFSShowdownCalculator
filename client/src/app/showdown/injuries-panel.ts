@@ -3,9 +3,7 @@ import { Component, inject } from '@angular/core';
 import { ShowdownStore } from './showdown.store';
 
 const BADGE: Record<string, string> = {
-  Q: 'text-bg-light border',
   Questionable: 'text-bg-light border',
-  D: 'text-bg-secondary',
   Doubtful: 'text-bg-secondary',
 };
 
@@ -15,7 +13,7 @@ const BADGE: Record<string, string> = {
     <div class="panel">
       <div class="panel-head">
         <span>Injuries</span>
-        <span class="sub">Q · Questionable &nbsp; D · Doubtful &nbsp; OUT / IR</span>
+        <span class="sub">Official injury report</span>
       </div>
       <div class="scroll">
         <table class="tbl">

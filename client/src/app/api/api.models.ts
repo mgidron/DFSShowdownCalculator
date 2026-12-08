@@ -18,6 +18,9 @@ export interface Manifest {
   through_week: number;
   /** Averages cover each team's most recent N games of the season. */
   window_games?: number;
+  /** Weeks covered by points allowed by position. */
+  defense_from_week?: number;
+  defense_through_week?: number;
   injury_week: number;
   generated_at: string;
   league: LeagueAverages;
@@ -38,7 +41,6 @@ export interface GameSummary {
   stadiumId: string;
   stadium: string;
   roof: string | null;
-  hasDkSalaries: boolean;
 }
 
 export interface Weather {
@@ -55,8 +57,14 @@ export interface Weather {
   rainChancePct: number | null;
   /** Expected rain over the game, inches. */
   rainInches: number | null;
+  /** Roughest sky condition from kickoff to the end of the game (forecasts only). */
+  condition: WeatherCondition | null;
+  /** Kickoff is after dark (forecasts only). */
+  night: boolean;
   source: 'forecast' | 'final' | 'none';
 }
+
+export type WeatherCondition = 'clear' | 'partly-cloudy' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'snow' | 'storm';
 
 export interface TeamSeason {
   team: string;
@@ -76,13 +84,10 @@ export interface TeamSeason {
 
 export interface PlayerRow {
   playerId: string | null;
-  dkId: string | null;
   name: string;
   team: string;
   position: string;
-  salary: number | null;
-  cptSalary: number | null;
-  /** Status from DraftKings (Q, D, OUT, IR) or, failing that, the official injury report. */
+  /** Status from the official injury report (Questionable, Doubtful, Out, IR). */
   status: string | null;
   games: number;
   snapPct: number | null;
@@ -102,7 +107,6 @@ export interface PlayerRow {
   passTdRate: number | null;
   dkAvg: number | null;
   dkSd: number | null;
-  dkAvgFromSite: number | null;
   /** Counting stats behind the efficiency rates, over the recent-games window. */
   sample: EfficiencySample;
 }
@@ -145,6 +149,9 @@ export interface DefenseRow {
   /** Share of this team's own dropbacks its offensive line allowed pressure on (0–100); rank 1 = least allowed. */
   pressure_allowed: number | null;
   pressure_allowed_rank: number | null;
+  /** Sacks by this defense per game; rank 1 = most sacks. */
+  sacks_pg: number | null;
+  sacks_rank: number | null;
 }
 
 export interface InjuryRow {
@@ -153,7 +160,6 @@ export interface InjuryRow {
   position: string;
   status: string;
   injury: string | null;
-  source: 'draftkings' | 'nflverse';
 }
 
 export interface HistoryRow {
@@ -173,11 +179,10 @@ export interface MatchupBundle {
   defense: DefenseRow[];
   injuries: InjuryRow[];
   history: HistoryRow[];
-  dk: { kind: 'showdown' | null; unmatched: string[] };
 }
 
-
-export interface CurrentGameResponse {
-  /** Game from the newest Showdown file in data/slates/; null when the folder is empty. */
-  gameId: string | null;
+export interface WeekGames {
+  week: number;
+  /** In kickoff order. */
+  games: GameSummary[];
 }

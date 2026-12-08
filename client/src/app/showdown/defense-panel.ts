@@ -10,8 +10,8 @@ import { ShowdownStore } from './showdown.store';
   template: `
     <div class="panel">
       <div class="panel-head">
-        <span>DraftKings Points Allowed &amp; Line Pressure</span>
-        <span class="sub">Per game by position, last {{ store.bundle()?.meta?.window_games ?? 4 }} games · (#rank of 32, 1 = toughest) · context only, not a model input</span>
+        <span>DraftKings Points Allowed, Line Pressure &amp; Sacks</span>
+        <span class="sub">Per game by position, weeks {{ store.bundle()?.meta?.defense_from_week }}–{{ store.bundle()?.meta?.defense_through_week }} · pressure and sacks, last {{ store.bundle()?.meta?.window_games ?? 4 }} games · (#rank of 32, 1 = toughest) · context only, not a model input</span>
       </div>
       <div class="scroll">
         <table class="tbl">
@@ -25,13 +25,14 @@ import { ShowdownStore } from './showdown.store';
               <th class="num" title="DraftKings points this defense allows per game to opposing kickers, with league rank (1 = fewest)">K</th>
               <th class="num" title="DraftKings points this defense allows per game to all QB, RB, WR, TE and K combined, with league rank (1 = fewest)">Total</th>
               <th class="num" title="Defensive line pressure rate: the share of opposing dropbacks on which this defense pressured the quarterback (hurry, hit or sack), with league rank (1 = most pressure)">DL Pressure%</th>
+              <th class="num" title="Sacks by this defense per game, with league rank (1 = most sacks)">Sacks/G</th>
               <th class="num" title="Offensive line pressure rate allowed: the share of the opposing offense's own dropbacks on which its line allowed pressure, with league rank (1 = least allowed). This is the line this defense faces">Opp OL Pressure% Allowed</th>
             </tr>
           </thead>
           <tbody>
             @for (d of store.bundle()?.defense ?? []; track d.team) {
               <tr>
-                <td><b>{{ d.team }}</b> <span class="note">vs {{ opponent(d.team) }}</span></td>
+                <td><b>{{ d.team }}</b> <span class="note">vs {{ opponent(d.team) }} · {{ d.games }} G</span></td>
                 <td class="num">{{ d.qb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.qb_rank }}</span></td>
                 <td class="num">{{ d.rb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.rb_rank }}</span></td>
                 <td class="num">{{ d.wr_allowed | number: '1.1-1' }} <span class="rk">#{{ d.wr_rank }}</span></td>
@@ -41,6 +42,13 @@ import { ShowdownStore } from './showdown.store';
                 <td class="num">
                   @if (d.pressure_rate !== null) {
                     {{ d.pressure_rate | number: '1.1-1' }}% <span class="rk">#{{ d.pressure_rate_rank }}</span>
+                  } @else {
+                    —
+                  }
+                </td>
+                <td class="num">
+                  @if (d.sacks_pg !== null && d.sacks_pg !== undefined) {
+                    {{ d.sacks_pg | number: '1.1-1' }} <span class="rk">#{{ d.sacks_rank }}</span>
                   } @else {
                     —
                   }

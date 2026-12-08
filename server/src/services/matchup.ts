@@ -1,4 +1,3 @@
-import { gamesWithSalaries, getSlate, type DkEntry } from '../data/dk-salaries.js';
 import { getData, num, str, type Row } from '../data/nflverse-repo.js';
 import { normalizeName } from '../data/teams.js';
 import type {
@@ -14,7 +13,7 @@ import { getWeather } from './weather.js';
 const OFFENSE_POSITIONS = new Set(['QB', 'RB', 'FB', 'WR', 'TE', 'K', 'DST']);
 const POSITION_ORDER: Record<string, number> = { QB: 0, RB: 1, FB: 1, WR: 2, TE: 3, K: 4, DST: 5 };
 
-function toGameSummary(g: Row, dkGames: Set<string>): GameSummary {
+export function toGameSummary(g: Row): GameSummary {
   const gameId = String(g['game_id']);
   return {
     gameId,
@@ -30,7 +29,6 @@ function toGameSummary(g: Row, dkGames: Set<string>): GameSummary {
     stadiumId: str(g, 'stadium_id') ?? '',
     stadium: str(g, 'stadium') ?? '',
     roof: str(g, 'roof'),
-    hasDkSalaries: dkGames.has(gameId),
   };
 }
 
@@ -38,8 +36,7 @@ export async function buildMatchup(gameId: string): Promise<MatchupBundle | null
   const data = getData();
   const g = data.schedules.find((r) => r['game_id'] === gameId);
   if (!g) return null;
-  const game = toGameSummary(g, gamesWithSalaries());
-  const slate = getSlate(gameId);
+  const game = toGameSummary(g);
   const injuryById = new Map(data.injuries.map((r) => [String(r['player_id']), r]));
 
   const teamBundle = (team: string, opponent: string, isHome: boolean): TeamBundle => ({
@@ -47,10 +44,10 @@ export async function buildMatchup(gameId: string): Promise<MatchupBundle | null
     opponent,
     isHome,
     season: data.teamSeason.get(team) ?? null,
-    players: playersFor(team, slate?.entries ?? null, injuryById),
+    players: playersFor(team, injuryById),
   });
 
-  const injuries = injuriesFor([game.away, game.home], slate?.entries ?? null, data.injuries);
+  const injuries = injuriesFor([game.away, game.home], data.injuries);
   const history: HistoryRow[] = data.playerWeekly
     .filter((r) => r['team'] === game.away || r['team'] === game.home)
     .map((r) => ({
@@ -73,51 +70,30 @@ export async function buildMatchup(gameId: string): Promise<MatchupBundle | null
     defense: [game.away, game.home].flatMap((t) => data.defense.get(t) ?? []),
     injuries,
     history,
-    dk: { kind: slate?.kind ?? null, unmatched: slate?.unmatched ?? [] },
   };
 }
 
-function playersFor(team: string, dkEntries: DkEntry[] | null, injuryById: Map<string, Row>): PlayerRow[] {
-  const { playerSeason, playerSeasonById } = getData();
-  let rows: PlayerRow[];
-
-  if (dkEntries) {
-    rows = dkEntries
-      .filter((e) => e.team === team)
-      .map((e) => toPlayerRow(e.playerId ? playerSeasonById.get(e.playerId) : undefined, e, team, injuryById));
-    // Classic slates have no kickers; add the team's kicker from nflverse so the game total is complete.
-    if (!rows.some((p) => p.position === 'K')) {
-      const kicker = playerSeason.find((r) => r['current_team'] === team && r['position'] === 'K');
-      if (kicker) rows.push(toPlayerRow(kicker, null, team, injuryById));
-    }
-  } else {
-    rows = playerSeason
-      .filter((r) => r['current_team'] === team && OFFENSE_POSITIONS.has(String(r['position'])))
-      .map((r) => toPlayerRow(r, null, team, injuryById));
-  }
-
-  return rows.sort(
-    (a, b) =>
-      (POSITION_ORDER[a.position] ?? 9) - (POSITION_ORDER[b.position] ?? 9) ||
-      (b.salary ?? 0) - (a.salary ?? 0) ||
-      (b.dkAvg ?? 0) - (a.dkAvg ?? 0),
-  );
+function playersFor(team: string, injuryById: Map<string, Row>): PlayerRow[] {
+  return getData()
+    .playerSeason.filter((r) => r['current_team'] === team && OFFENSE_POSITIONS.has(String(r['position'])))
+    .map((r) => toPlayerRow(r, team, injuryById))
+    .sort(
+      (a, b) =>
+        (POSITION_ORDER[a.position] ?? 9) - (POSITION_ORDER[b.position] ?? 9) || (b.dkAvg ?? 0) - (a.dkAvg ?? 0),
+    );
 }
 
-function toPlayerRow(r: Row | undefined, dk: DkEntry | null, team: string, injuryById: Map<string, Row>): PlayerRow {
-  const playerId = str(r, 'player_id') ?? dk?.playerId ?? null;
+function toPlayerRow(r: Row, team: string, injuryById: Map<string, Row>): PlayerRow {
+  const playerId = str(r, 'player_id');
   const games = num(r, 'games') ?? 0;
   const attempts = num(r, 'attempts') ?? 0;
   const injury = playerId ? injuryById.get(playerId) : undefined;
   return {
     playerId,
-    dkId: dk?.dkId ?? null,
-    name: dk?.name ?? str(r, 'name') ?? '?',
+    name: str(r, 'name') ?? '?',
     team,
-    position: dk?.position ?? str(r, 'position') ?? '?',
-    salary: dk?.salary ?? null,
-    cptSalary: dk?.cptSalary ?? null,
-    status: dk ? dk.status : str(injury, 'report_status'),
+    position: str(r, 'position') ?? '?',
+    status: str(injury, 'report_status'),
     games,
     snapPct: num(r, 'snap_pct'),
     tgtShare: num(r, 'tgt_share'),
@@ -135,7 +111,6 @@ function toPlayerRow(r: Row | undefined, dk: DkEntry | null, team: string, injur
     passTdRate: attempts ? (num(r, 'passing_tds') ?? 0) / attempts : null,
     dkAvg: num(r, 'dk_avg'),
     dkSd: num(r, 'dk_sd'),
-    dkAvgFromSite: dk?.avgPoints ?? null,
     sample: {
       targets: num(r, 'targets') ?? 0,
       receptions: num(r, 'receptions') ?? 0,
@@ -146,14 +121,9 @@ function toPlayerRow(r: Row | undefined, dk: DkEntry | null, team: string, injur
   };
 }
 
-function injuriesFor(teams: string[], dkEntries: DkEntry[] | null, nflInjuries: Row[]): InjuryRow[] {
+function injuriesFor(teams: string[], nflInjuries: Row[]): InjuryRow[] {
   const out: InjuryRow[] = [];
   const seen = new Set<string>();
-  for (const e of dkEntries ?? []) {
-    if (!teams.includes(e.team) || !e.status) continue;
-    seen.add(normalizeName(e.name));
-    out.push({ team: e.team, name: e.name, position: e.position, status: e.status, injury: null, source: 'draftkings' });
-  }
   for (const r of nflInjuries) {
     const team = String(r['team']);
     const status = str(r, 'report_status');
@@ -167,9 +137,8 @@ function injuriesFor(teams: string[], dkEntries: DkEntry[] | null, nflInjuries: 
       position: String(r['position']),
       status,
       injury: str(r, 'report_primary_injury'),
-      source: 'nflverse',
     });
   }
-  const rank: Record<string, number> = { OUT: 0, Out: 0, IR: 0, D: 1, Doubtful: 1, Q: 2, Questionable: 2 };
+  const rank: Record<string, number> = { Out: 0, IR: 0, Doubtful: 1, Questionable: 2 };
   return out.sort((a, b) => a.team.localeCompare(b.team) || (rank[a.status] ?? 3) - (rank[b.status] ?? 3));
 }

@@ -4,7 +4,7 @@ import { Component, computed, inject } from '@angular/core';
 import type { HistoryRow } from '../api/api.models';
 import { ShowdownStore } from './showdown.store';
 
-const TOP_N = 4;
+const TOP_N = 5;
 
 interface TeamGrid {
   team: string;
@@ -75,26 +75,59 @@ interface TeamGrid {
       border-top: 1px solid #dee2e6;
       margin-top: 4px;
     }
+    /* Full names and scores: the table takes its natural width and the panel scrolls sideways. */
+    /*
+     * Always-visible scroll bar (macOS hides the default one until you scroll), so it is clear
+     * there are more weeks to the right. Chrome and Safari use these; Firefox keeps its own.
+     */
+    .scroll::-webkit-scrollbar {
+      height: 10px;
+    }
+    .scroll::-webkit-scrollbar-track {
+      background: #f1f3f5;
+      border-top: 1px solid #dee2e6;
+    }
+    .scroll::-webkit-scrollbar-thumb {
+      background: #adb5bd;
+      border-radius: 5px;
+      border: 2px solid #f1f3f5;
+    }
+    .scroll::-webkit-scrollbar-thumb:hover {
+      background: #868e96;
+    }
     .small {
-      table-layout: fixed;
-      min-width: 480px;
+      width: auto;
+      min-width: 100%;
     }
     .small td,
     .small th {
       font-size: 11px;
-      padding: 4px 6px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      padding: 4px 10px;
+      min-width: 130px;
     }
+    /* Rank column stays in view while scrolling through the weeks. */
+    .small td:first-child,
     .small th:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      min-width: 0;
       width: 34px;
+      padding-right: 6px;
+      box-shadow: inset -1px 0 0 #dee2e6;
+    }
+    .small tbody tr:nth-child(odd) > td:first-child {
+      background: #fff;
     }
     .rank {
       font-weight: 600;
       color: #6c757d;
     }
     .pts {
-      color: #6c757d;
+      margin-left: 4px;
+      font-weight: 600;
+      color: #495057;
+      font-variant-numeric: tabular-nums;
     }
     .tm {
       display: inline-block;
