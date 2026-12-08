@@ -11,7 +11,13 @@ import { ShowdownStore } from './showdown.store';
     <div class="panel">
       <div class="panel-head">
         <span>DraftKings Points Allowed, Line Pressure &amp; Sacks</span>
-        <span class="sub">Per game by position, weeks {{ store.bundle()?.meta?.defense_from_week }}–{{ store.bundle()?.meta?.defense_through_week }} · pressure and sacks, last {{ store.bundle()?.meta?.window_games ?? 4 }} games · (#rank of 32, 1 = toughest) · context only, not a model input</span>
+        <span class="sub">Per game by position, weeks {{ store.bundle()?.meta?.defense_from_week }}–{{ store.bundle()?.meta?.defense_through_week }} · pressure and sacks, last {{ store.bundle()?.meta?.window_games ?? 4 }} games · (#rank of 32, 1 = toughest)</span>
+      </div>
+      <div class="legend" aria-label="Color key for the offense">
+        <span class="key t-good">Great matchup</span>
+        <span class="key t-ok">Neutral</span>
+        <span class="key t-meh">Slightly tough</span>
+        <span class="key t-bad">Tough</span>
       </div>
       <div class="scroll">
         <table class="tbl">
@@ -33,20 +39,20 @@ import { ShowdownStore } from './showdown.store';
             @for (d of store.bundle()?.defense ?? []; track d.team) {
               <tr>
                 <td><b>{{ d.team }}</b> <span class="note">vs {{ opponent(d.team) }} · {{ d.games }} G</span></td>
-                <td class="num">{{ d.qb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.qb_rank }}</span></td>
-                <td class="num">{{ d.rb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.rb_rank }}</span></td>
-                <td class="num">{{ d.wr_allowed | number: '1.1-1' }} <span class="rk">#{{ d.wr_rank }}</span></td>
-                <td class="num">{{ d.te_allowed | number: '1.1-1' }} <span class="rk">#{{ d.te_rank }}</span></td>
-                <td class="num">{{ d.k_allowed | number: '1.1-1' }} <span class="rk">#{{ d.k_rank }}</span></td>
-                <td class="num">{{ d.total_allowed | number: '1.1-1' }} <span class="rk">#{{ d.total_rank }}</span></td>
-                <td class="num">
+                <td [class]="'num ' + tier(d.qb_rank)">{{ d.qb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.qb_rank }}</span></td>
+                <td [class]="'num ' + tier(d.rb_rank)">{{ d.rb_allowed | number: '1.1-1' }} <span class="rk">#{{ d.rb_rank }}</span></td>
+                <td [class]="'num ' + tier(d.wr_rank)">{{ d.wr_allowed | number: '1.1-1' }} <span class="rk">#{{ d.wr_rank }}</span></td>
+                <td [class]="'num ' + tier(d.te_rank)">{{ d.te_allowed | number: '1.1-1' }} <span class="rk">#{{ d.te_rank }}</span></td>
+                <td [class]="'num ' + tier(d.k_rank)">{{ d.k_allowed | number: '1.1-1' }} <span class="rk">#{{ d.k_rank }}</span></td>
+                <td [class]="'num ' + tier(d.total_rank)">{{ d.total_allowed | number: '1.1-1' }} <span class="rk">#{{ d.total_rank }}</span></td>
+                <td [class]="'num ' + tier(d.pressure_rate_rank)">
                   @if (d.pressure_rate !== null) {
                     {{ d.pressure_rate | number: '1.1-1' }}% <span class="rk">#{{ d.pressure_rate_rank }}</span>
                   } @else {
                     —
                   }
                 </td>
-                <td class="num">
+                <td [class]="'num ' + tier(d.sacks_rank)">
                   @if (d.sacks_pg !== null && d.sacks_pg !== undefined) {
                     {{ d.sacks_pg | number: '1.1-1' }} <span class="rk">#{{ d.sacks_rank }}</span>
                   } @else {
@@ -76,10 +82,57 @@ import { ShowdownStore } from './showdown.store';
       color: #6c757d;
       font-size: 10px;
     }
+    /* Matchup color for the offense facing this defense, by league rank (1 = toughest). */
+    .t-good {
+      background: #b7e4c7;
+    }
+    .t-ok {
+      background: #e3f5e9;
+    }
+    .t-meh {
+      background: #fbe3e4;
+    }
+    .t-bad {
+      background: #f5b5ba;
+    }
+    td.t-good,
+    td.t-ok,
+    td.t-meh,
+    td.t-bad {
+      border-left: 2px solid #fff;
+    }
+    .t-good .rk,
+    .t-bad .rk {
+      color: #343a40;
+    }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 6px 12px;
+      font-size: 11px;
+    }
+    .key {
+      padding: 1px 8px;
+      border-radius: 999px;
+      color: #343a40;
+    }
   `,
 })
 export class DefensePanel {
   protected readonly store = inject(ShowdownStore);
+
+  /**
+   * Matchup tier for the offense by quarter of the league: ranks 25–32 allow the most (great),
+   * 17–24 neutral, 9–16 slightly tough, 1–8 toughest.
+   */
+  protected tier(rank: number | null | undefined): string {
+    if (rank === null || rank === undefined) return '';
+    if (rank >= 25) return 't-good';
+    if (rank >= 17) return 't-ok';
+    if (rank >= 9) return 't-meh';
+    return 't-bad';
+  }
 
   protected row(team: string): DefenseRow | undefined {
     return this.store.bundle()?.defense.find((d) => d.team === team);
